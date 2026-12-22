@@ -1,13 +1,10 @@
 use chrono::{DateTime, Days, Local, NaiveDateTime, NaiveTime, Timelike};
 
 use crate::arg_parse_error_localized;
-use crate::cli::cli_duration_parser;
-use crate::cli::error::ArgParseError;
+use super::{cli_duration_parser, ArgParseError};
 
 pub(crate) fn parse_time_to_minutes(input: &str) -> Result<NaiveDateTime, ArgParseError> {
-    Ok(parse_time(input)?
-        .with_second(0).unwrap()
-        .with_nanosecond(0).unwrap())
+    Ok(parse_time(input)?.with_second(0).unwrap().with_nanosecond(0).unwrap())
 }
 
 fn parse_time(input: &str) -> Result<NaiveDateTime, ArgParseError> {
@@ -25,9 +22,7 @@ fn parse_time(input: &str) -> Result<NaiveDateTime, ArgParseError> {
     }
 
     if input.starts_with('+') {
-        let duration = cli_duration_parser::parse_num_and_unit(&input[1..])?
-            .ok_or_else(|| cli_duration_parser::invalid_duration_error(&input))?;
-
+        let duration = cli_duration_parser::parse_duration_as_num_and_unit(&input[1..])?;
         return Ok(Local::now().naive_local() + duration);
     }
 
@@ -46,7 +41,11 @@ fn parse_time(input: &str) -> Result<NaiveDateTime, ArgParseError> {
     }
 
     if input.contains(':') {
-        let formats = ["%H:%M", "%H:%M:%S", "%H:%M:%S%.f"];
+        let formats = [
+            "%H:%M",
+            "%H:%M:%S",
+            "%H:%M:%S%.f",
+        ];
 
         for fmt in formats {
             if let Ok(time) = NaiveTime::parse_from_str(&input, fmt) {

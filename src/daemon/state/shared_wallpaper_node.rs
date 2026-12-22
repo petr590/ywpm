@@ -1,15 +1,13 @@
-use std::cell::{Ref, RefCell, RefMut};
-use std::hash::{Hash, Hasher};
-use std::num::NonZeroU16;
-use std::path::PathBuf;
-use std::rc::Rc;
+use std::{
+    cell::RefCell, hash::{Hash, Hasher}, num::NonZeroU16, ops::Deref, path::PathBuf, rc::Rc,
+};
 
 use serde::{Deserialize, Serialize};
 
-use crate::state::{DisplayMode, TimePeriod, WallpaperNode};
+use crate::daemon::{TimePeriod, display_mode::DisplayMode};
+use super::WallpaperNode;
 
-
-#[derive(Debug, Clone, Eq, Serialize, Deserialize)]
+#[derive(Eq, Clone, Serialize, Deserialize)]
 pub struct SharedWallpaperNode(Rc<RefCell<WallpaperNode>>);
 
 impl PartialEq for SharedWallpaperNode {
@@ -36,16 +34,16 @@ impl From<WallpaperNode> for SharedWallpaperNode {
     }
 }
 
+impl Deref for SharedWallpaperNode {
+    type Target = Rc<RefCell<WallpaperNode>>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 impl SharedWallpaperNode {
-    pub fn new(path: impl Into<PathBuf>, mode: DisplayMode, recursive_level: NonZeroU16, period: Option<TimePeriod>) -> Self {
+    pub(crate) fn new(path: impl Into<PathBuf>, mode: DisplayMode, recursive_level: NonZeroU16, period: Option<TimePeriod>) -> Self {
         Self::from(WallpaperNode::new(path, mode, recursive_level, period))
-    }
-
-    pub fn borrow(&self) -> Ref<'_, WallpaperNode> {
-        self.0.borrow()
-    }
-
-    pub fn borrow_mut(&self) -> RefMut<'_, WallpaperNode> {
-        self.0.borrow_mut()
     }
 }

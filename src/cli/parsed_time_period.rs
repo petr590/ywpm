@@ -1,9 +1,9 @@
 use clap::{Args, Command, FromArgMatches};
 
-use crate::cli::CliTimePeriod;
-use crate::state::TimePeriod;
+use crate::daemon::TimePeriod;
+use super::CliTimePeriod;
 
-#[derive(Debug, PartialEq, Clone)]
+#[derive(Debug, Eq, PartialEq, Clone)]
 pub enum ParsedTimePeriod {
     NotSpecified,
     Reset,
@@ -21,7 +21,6 @@ impl Args for ParsedTimePeriod {
 }
 
 impl FromArgMatches for ParsedTimePeriod {
-
     fn from_arg_matches(matches: &clap::ArgMatches) -> Result<Self, clap::Error> {
         let cli_period = CliTimePeriod::from_arg_matches(matches)?;
         Ok(cli_period.as_parsed_time_period()?)
@@ -30,15 +29,5 @@ impl FromArgMatches for ParsedTimePeriod {
     fn update_from_arg_matches(&mut self, matches: &clap::ArgMatches) -> Result<(), clap::Error> {
         *self = Self::from_arg_matches(matches)?;
         Ok(())
-    }
-}
-
-impl ParsedTimePeriod {
-    pub fn unwrap(&self) -> &TimePeriod {
-        match self {
-            Self::Set(period)  => period,
-            Self::NotSpecified => panic!("called `unwrap()` on a `ParsedTimePeriod::NotSpecified` value"),
-            Self::Reset        => panic!("called `unwrap()` on a `ParsedTimePeriod::Reset` value"),
-        }
     }
 }

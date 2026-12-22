@@ -1,18 +1,20 @@
-use std::error::Error;
-use std::fmt::{self, Write};
-use std::path::Path;
+use std::{
+    error::Error,
+    fmt::{self, Arguments, Display, Formatter, Write},
+    path::Path,
+};
 
 pub struct Warning {
     message: String,
 }
 
-impl fmt::Display for Warning {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Display for Warning {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         self.message.fmt(f)
     }
 }
 
-impl fmt::Write for Warning {
+impl Write for Warning {
     fn write_str(&mut self, s: &str) -> fmt::Result {
         self.message.write_str(s)
     }
@@ -21,7 +23,7 @@ impl fmt::Write for Warning {
         self.message.write_char(c)
     }
 
-    fn write_fmt(&mut self, args: fmt::Arguments<'_>) -> fmt::Result {
+    fn write_fmt(&mut self, args: Arguments<'_>) -> fmt::Result {
         self.message.write_fmt(args)
     }
 }
@@ -34,9 +36,7 @@ impl From<String> for Warning {
 
 impl Warning {
     pub const fn new() -> Self {
-        Self {
-            message: String::new(),
-        }
+        Self { message: String::new() }
     }
 
     pub fn with_msg_path(message: &str, path: impl AsRef<Path>) -> Self {

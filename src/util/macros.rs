@@ -1,11 +1,7 @@
 #[macro_export]
 macro_rules! localized {
     ($en_expr:expr, $ru_expr:expr $(,)?) => {
-        if !*crate::util::IS_RU {
-            $en_expr
-        } else {
-            $ru_expr
-        }
+        if !*crate::util::IS_RU { $en_expr } else { $ru_expr }
     };
 }
 
@@ -18,7 +14,6 @@ macro_rules! format_localized {
         )
     };
 }
-
 
 #[macro_export]
 macro_rules! writeln_localized {

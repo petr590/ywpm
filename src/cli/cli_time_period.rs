@@ -1,12 +1,9 @@
 use chrono::{Local, NaiveDateTime, Timelike};
-use clap::Args;
-use clap::error::ErrorKind;
+use clap::{Args, error::ErrorKind};
 use indoc::indoc;
 
-use crate::cli::{CliDuration, ParsedTimePeriod, cli_duration_parser, time_parser};
-use crate::state::TimePeriod;
-use crate::localized;
-
+use crate::{daemon::TimePeriod, localized};
+use super::{CliDuration, ParsedTimePeriod, cli_duration_parser, time_parser};
 
 macro_rules! clap_error_localized {
     ($kind:expr, $en_msg:expr, $ru_msg:expr) => {
@@ -14,8 +11,7 @@ macro_rules! clap_error_localized {
     };
 }
 
-
-#[derive(Debug, PartialEq, Args)]
+#[derive(Eq, PartialEq, Args)]
 pub(crate) struct CliTimePeriod {
     #[arg(
         short, long,
@@ -71,13 +67,10 @@ pub(crate) struct CliTimePeriod {
 }
 
 impl CliTimePeriod {
-    
     pub(crate) const ALL_OPTIONS: &str = "--since, --until, --duration";
 
     pub(crate) const fn is_none(&self) -> bool {
-        self.since.is_none() &&
-        self.until.is_none() &&
-        self.duration.is_none()
+        self.since.is_none() && self.until.is_none() && self.duration.is_none()
     }
 
     pub(crate) fn as_parsed_time_period(&self) -> Result<ParsedTimePeriod, clap::Error> {
@@ -101,11 +94,13 @@ impl CliTimePeriod {
 
         let until = self.until
             .or_else(|| self.duration.map(|dur| since + dur))
-            .ok_or_else(|| clap_error_localized!(
-                ErrorKind::MissingRequiredArgument,
-                "If the '--since' option is set, then one of '--until' or '--duration' options must also be set",
-                "Если указана опция '--since', то также должна быть указана одна из опций '--until' или '--duration'"
-            ))?;
+            .ok_or_else(|| {
+                clap_error_localized!(
+                    ErrorKind::MissingRequiredArgument,
+                    "If the '--since' option is set, then one of '--until' or '--duration' options must also be set",
+                    "Если указана опция '--since', то также должна быть указана одна из опций '--until' или '--duration'"
+                )
+            })?;
 
         self.check_time_bounds(now)?;
 
@@ -133,9 +128,9 @@ impl CliTimePeriod {
             ));
         }
 
-        if  let Some(since) = self.since &&
-            let Some(until) = self.until &&
-            until < since
+        if let Some(since) = self.since
+            && let Some(until) = self.until
+            && until < since
         {
             return Err(clap_error_localized!(
                 ErrorKind::InvalidValue,

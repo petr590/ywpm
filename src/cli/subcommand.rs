@@ -1,44 +1,39 @@
-use std::borrow::Cow;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::{
+    borrow::Cow,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use clap::{Subcommand, ValueHint};
 use indoc::indoc;
 use path_absolutize::Absolutize;
+use strum::EnumDiscriminants;
 
-use crate::cli::action_subcommand::ActionSubcommand::*;
-use crate::cli::{ArgParseError, ParsedTimePeriod, Settings};
-use crate::{arg_parse_error_localized, localized};
+use crate::{arg_parse_error_localized, localized, util};
+use super::{ArgParseError, ParsedTimePeriod, Settings, subcommand::ClientSubcommand::*};
 
 macro_rules! GROUP_NAME {
     () => {
-        localized!(
-            "Group name",
-            "Имя группы"
-        )
-    }
+        localized!("Group name", "Имя группы")
+    };
 }
 
 macro_rules! MANDATORY_PATHS {
     () => {
-        localized!(
-            "Mandatory list of paths",
-            "Обязательный список путей"
-        )
+        localized!("Mandatory list of paths", "Обязательный список путей")
     };
 }
 
 macro_rules! OPTIONAL_PATHS {
     () => {
-        localized!(
-            "Optional list of paths",
-            "Необязательный список путей"
-        )
+        localized!("Optional list of paths", "Необязательный список путей")
     };
 }
 
-#[derive(Debug, PartialEq, Subcommand)]
-pub enum ActionSubcommand {
+#[derive(Debug, Eq, PartialEq, Subcommand, EnumDiscriminants)]
+#[strum_discriminants(name(ClientSubcommandKind))]
+#[rustfmt::skip]
+pub enum ClientSubcommand {
     #[command(
         name = "get",
         about = localized!(
@@ -47,7 +42,6 @@ pub enum ActionSubcommand {
         )
     )]
     GetCurrentWallpaper,
-
 
     #[command(
         name = "set",
@@ -70,7 +64,6 @@ pub enum ActionSubcommand {
         #[command(flatten)] period: ParsedTimePeriod,
     },
 
-
     #[command(
         name = "random",
         about = localized!(
@@ -79,7 +72,6 @@ pub enum ActionSubcommand {
         )
     )]
     SetRandowWallpaper,
-
 
     #[command(
         name = "reset",
@@ -90,17 +82,6 @@ pub enum ActionSubcommand {
     )]
     ResetWallpaper,
 
-
-    #[command(
-        name = "restore",
-        about = localized!(
-            "Restore previous wallpaper (usually, systemd service automatically passes this parameter to daemon at startup)",
-            "Восстановить предыдущие обои (как правило, сервис systemd автоматически передаёт этот параметр демону при запуске)"
-        )
-    )]
-    RestoreWallpaper,
-
-
     #[command(
         name = "list",
         about = localized!(
@@ -108,8 +89,17 @@ pub enum ActionSubcommand {
             "Получить список всех путей к обоям"
         )
     )]
-    GetNodeList,
-
+    GetWallpaperList {
+        #[arg(
+            short = 'c',
+            long = "candidates",
+            help = localized!(
+                "Show the list of candidates for random",
+                "Показать список кандидатов для рандома"
+            )
+        )]
+        is_candidates: bool
+    },
 
     #[command(
         name = "add",
@@ -130,7 +120,6 @@ pub enum ActionSubcommand {
         #[command(flatten)] period: ParsedTimePeriod,
     },
 
-
     #[command(
         name = "update",
         about = localized!(
@@ -144,11 +133,10 @@ pub enum ActionSubcommand {
             help = OPTIONAL_PATHS!()
         )]
         paths: Vec<PathBuf>,
-
+        
         #[command(flatten)] settings: Settings,
         #[command(flatten)] period: ParsedTimePeriod,
     },
-
 
     #[command(
         name = "remove",
@@ -166,7 +154,6 @@ pub enum ActionSubcommand {
         paths: Vec<PathBuf>,
     },
 
-
     #[command(
         name = "clear",
         about = localized!(
@@ -175,7 +162,6 @@ pub enum ActionSubcommand {
         )
     )]
     ClearNodes,
-
 
     #[command(
         name = "group-list",
@@ -186,16 +172,14 @@ pub enum ActionSubcommand {
     )]
     GetGroupList,
 
-
     #[command(about = localized!(
         "Show information and group's composition",
         "Показать информацию и состав группы"
     ))]
     GetGroup {
         #[arg(help = GROUP_NAME!())]
-        name: String
+        name: String,
     },
-
 
     #[command(about = localized!(
         "Create new group",
@@ -212,7 +196,6 @@ pub enum ActionSubcommand {
         paths: Vec<PathBuf>,
     },
 
-
     #[command(about = localized!(
         "Set random wallpapers from group",
         "Установить рандомные обои из группы"
@@ -220,11 +203,10 @@ pub enum ActionSubcommand {
     SetGroup {
         #[arg(help = GROUP_NAME!())]
         name: String,
-
+        
         #[command(flatten)] settings: Settings,
         #[command(flatten)] period: ParsedTimePeriod,
     },
-
 
     #[command(about = localized!(
         "Add files/folders to group",
@@ -242,7 +224,6 @@ pub enum ActionSubcommand {
         paths: Vec<PathBuf>,
     },
 
-
     #[command(about = localized!(
         "Remove files/folders from group (not from disk)",
         "Удалить файлы/папки из группы (не с диска)"
@@ -259,29 +240,17 @@ pub enum ActionSubcommand {
         paths: Vec<PathBuf>,
     },
 
-
-    #[command(about = localized!(
-        "Clear group",
-        "Очистить группу"
-    ))]
+    #[command(about = localized!("Clear group", "Очистить группу"))]
     ClearGroup {
         #[arg(help = GROUP_NAME!())]
-        name: String
+        name: String,
     },
 
-
-    #[command(about = localized!(
-        "Remove group",
-        "Удалить группу"
-    ))]
+    #[command(about = localized!("Remove group", "Удалить группу"))]
     RemoveGroup {
-        #[arg(help = localized!(
-            "Group name",
-            "Имя группы"
-        ))]
-        name: String
+        #[arg(help = GROUP_NAME!())]
+        name: String,
     },
-
 
     #[command(
         name = "find-non-fitting",
@@ -320,8 +289,9 @@ pub enum ActionSubcommand {
     },
 }
 
-impl ActionSubcommand {
+impl ClientSubcommand {
 
+    #[rustfmt::skip]
     pub(super) fn canonicalize_paths(&mut self, cwd: impl AsRef<Path>) -> Result<(), ArgParseError> {
         let cwd = cwd.as_ref();
 
@@ -336,7 +306,6 @@ impl ActionSubcommand {
             NewGroup                 { paths, .. } |
             AddToGroup               { paths, .. } |
             FindNonFittingWallpapers { paths, .. } => {
-
                 for path in paths.iter_mut() {
                     if let Cow::Owned(new_path) = canonicalize_path_and_check_exists(cwd, path)? {
                         *path = new_path;
@@ -350,7 +319,6 @@ impl ActionSubcommand {
 
             RemoveNodes     { paths, .. } |
             RemoveFromGroup { paths, .. } => {
-
                 for path in paths.iter_mut() {
                     if let Cow::Owned(new_path) = path.absolutize_from(cwd) {
                         *path = new_path;
@@ -368,24 +336,17 @@ impl ActionSubcommand {
         Ok(())
     }
 
+    #[rustfmt::skip]
     pub fn changes_state(&self) -> bool {
-        match self {
-            SetWallpaper             { .. } |
-            SetRandowWallpaper       { .. } |
-            ResetWallpaper           { .. } |
-            AddNodes                 { .. } |
-            RemoveNodes              { .. } |
-            ClearNodes               { .. } |
-            NewGroup                 { .. } |
-            SetGroup                 { .. } |
-            AddToGroup               { .. } |
-            RemoveFromGroup          { .. } |
-            ClearGroup               { .. } |
-            RemoveGroup              { .. } |
-            FindNonFittingWallpapers { .. } => true,
+        use ClientSubcommandKind::*;
 
-            _ => false,
-        }
+        matches!(
+            ClientSubcommandKind::from(self),
+            SetWallpaper | SetRandowWallpaper | ResetWallpaper |
+            AddNodes | RemoveNodes | ClearNodes |
+            NewGroup | SetGroup | AddToGroup | RemoveFromGroup | ClearGroup | RemoveGroup |
+            FindNonFittingWallpapers
+        )
     }
 }
 
@@ -393,7 +354,8 @@ fn canonicalize_path_and_check_exists<'a>(cwd: impl AsRef<Path>, path: &'a Path)
     let abs_path = path.absolutize_from(cwd);
 
     let metadata = fs::metadata(abs_path.as_ref())
-            .map_err(|err| ArgParseError::new(err.to_string()))?;
+        .map_err(|err| util::add_path_for_not_found_error(err, path))
+        .map_err(|err| ArgParseError::new(err.to_string()))?;
 
     if metadata.is_file() || metadata.is_dir() {
         Ok(abs_path)
@@ -401,7 +363,7 @@ fn canonicalize_path_and_check_exists<'a>(cwd: impl AsRef<Path>, path: &'a Path)
         Err(arg_parse_error_localized!(
             "No such file or directory: '{}'",
             "Нет такого файла или каталога: '{}'",
-            abs_path.to_string_lossy()
+            abs_path.display()
         ))
     }
 }

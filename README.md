@@ -44,7 +44,7 @@ cp /etc/ywpm/config.yaml ~/.config/ywpm/config.yaml
 
 The most important parameter is `command`. You need to write a suitable script for rendering wallpaper there (in the future, a script for auto-detection is also planned, but for now, everything is done with hands). The default scripts are in the folder `/usr/share/ywpm/scripts`. It is recommended to place your own scripts in the folder `~/.local/share/ywpm/scripts`. You can write them by analogy with default scripts - take a look at `set-wallpaper-mpvpaper.sh`.
 
-If the script supports only images, then it must be specified in the `images-command` parameter. If only video - in the `video-command` parameter. If both - `command`. The script must be run via `exec` in order for the child process to terminate normally.
+If the script supports only images, then it must be specified in the `images-command` parameter. If only video - in the `video-command` parameter. If both - `command`.
 
 ### 4. Service startup
 The service does not start automatically (due to systemd specifics). After installation, you need to run:
@@ -54,16 +54,16 @@ systemctl --user start ywpmd.service
 ```
 
 ## Usage
-The `ywpmd` service is **not** added to systemd autostarting in principle - `systemctl enable` will not work. This decision was made after several unsuccessful attempts to get systemd to start it at the right time. Just add an autostart entry for your system: `systemctl --user start ywpmd.service`. If a black screen appears after loading, try adding `sleep 1`. This delay usually helps. If it doesn’t help, check `systemctl --user status ywpmd.service`.
+The `ywpmd` service is **not** added to systemd autostarting in principle - `systemctl enable ywpmd` will not work. This decision was made after several unsuccessful attempts to get systemd to start it at the right time. Just add an autostart entry for your system: `systemctl --user start ywpmd.service`. If a black screen appears after loading, try adding `sleep 1`. This delay usually helps. If it doesn’t help, check `systemctl --user status ywpmd.service`.
 
  After the service is successfully launched, it will display a blank screen. It is ok. The service doesn’t yet know which wallpapers need to be displayed. Add them:
 ``` bash
-ywpm add <path>
+ywpm add <paths...>
 ```
 
 **\<path\>** - the path to the folder or file. For a folder, it adds all wallpapers. By default, it’s not recursive. To specify the nesting level, use:
 ``` bash
-ywpm add -r 65535 <path>
+ywpm add -r 65535 <paths...>
 ```
 
 `65535` - the maximum nesting level.
@@ -141,7 +141,7 @@ Duration of the period.
 **Default:** \<not specified\>
 
 ## Advanced usage. Groups
-A group in ywpm is, in fact, a group of files and/or folders. You can do almost everything with groups that you can do with individual folders/files - set them via `set` (in which case a random file from the group is selected), schedule them for a certain period. However, the **--mode** and **--recursive-level** options are not available for groups. Here are all the main actions that can be performed on groups:
+A group in ywpm is, in fact, a group of files and/or folders. You can do almost everything with groups that you can do with individual folders/files - set them via `set-group` (in which case a random file from the group is selected), schedule them for a certain period. However, the **--mode** and **--recursive-level** options are not available for groups. Here are all the main actions that can be performed on groups:
 
 * `group-list` - Show a list of all groups
 * `get-group` - Show information and composition of a group

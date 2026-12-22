@@ -3,9 +3,8 @@ use std::path::{Path, PathBuf};
 use clap::{ArgAction, Parser, ValueHint};
 use indoc::indoc;
 
-use crate::cli::ArgParseError;
-use crate::cli::action_subcommand::ActionSubcommand;
 use crate::localized;
+use super::{ArgParseError, subcommand::ClientSubcommand};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -34,7 +33,7 @@ use crate::localized;
         "}
     )
 )]
-pub struct Cli {
+pub struct ClientCli {
     #[arg(
         short, long, global = true,
         action = ArgAction::Help,
@@ -60,8 +59,8 @@ pub struct Cli {
         long = "verbose",
         global = true,
         help = localized!(
-            "Verbose output (for 'get' and 'find-non-fitting')",
-            "Подробный вывод (для get и find-non-fitting)"
+            "Verbose output (for 'get', 'list' and 'find-non-fitting')",
+            "Подробный вывод (для 'get', 'list' и 'find-non-fitting')"
         )
     )]
     pub is_verbose: bool,
@@ -78,10 +77,10 @@ pub struct Cli {
     pub socket_path: Option<PathBuf>,
 
     #[command(subcommand)]
-    pub subcommand: ActionSubcommand,
+    pub subcommand: ClientSubcommand,
 }
 
-impl Cli {
+impl ClientCli {
     pub fn canonicalize_paths(&mut self, cwd: impl AsRef<Path>) -> Result<(), ArgParseError> {
         self.subcommand.canonicalize_paths(cwd)
     }

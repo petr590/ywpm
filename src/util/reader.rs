@@ -1,8 +1,7 @@
 use std::io::Read;
 
 use crate::core::{ActionPerformError, ActionResult, ActionSuccess};
-use crate::util::ReadWriteResult;
-use crate::util::read_write_error::ReadWriteError;
+use super::{ReadWriteResult, read_write_error::ReadWriteError};
 
 pub fn read_string_vec(reader: &mut impl Read) -> Result<Vec<String>, ReadWriteError> {
     let size = read_size(reader)?;
@@ -29,20 +28,14 @@ pub fn read_string(reader: &mut impl Read) -> ReadWriteResult<String> {
     Ok(String::from_utf8(buf).map_err(ReadWriteError::FromUtf8)?)
 }
 
-
 pub fn read_response(reader: &mut impl Read) -> ReadWriteResult<ActionResult> {
     let enum_tag = read_u8(reader)?;
 
     match enum_tag {
-        0 => Ok(ActionResult::Ok(ActionSuccess {
-            message: read_string(reader)?,
-        })),
-
+        0 => Ok(ActionResult::Ok(ActionSuccess { message: read_string(reader)? })),
         1 => Ok(ActionResult::Err(ActionPerformError::new(read_string(reader)?))),
 
-        _ => Err(ReadWriteError::InvalidResponse(format!(
-            "Invalid enum tag in daemon response: {enum_tag:#04x}. Expected 0x00 or 0x01"
-        ))),
+        _ => Err(ReadWriteError::InvalidResponse(format!("Invalid enum tag in daemon response: {enum_tag:#04x}. Expected 0x00 or 0x01"))),
     }
 }
 

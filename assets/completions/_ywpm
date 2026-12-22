@@ -1,2 +1,39 @@
 #compdef ywpm
 source <(COMPLETE=zsh ywpm)
+
+# Фикс бага clap: ~ заменяется на \~ при автодополнении
+# Если текущее слово начинается с ~ и clap вернул хоть одного кандидата
+# с экранированной тильдой - отдаём дополнение нативному _files
+
+functions[_clap_dynamic_completer_ywpm_orig]=$functions[_clap_dynamic_completer_ywpm]
+
+_clap_dynamic_completer_ywpm() {
+    local cur=$words[CURRENT]
+
+    if [[ $cur == '~'* ]]; then
+        local _CLAP_COMPLETE_INDEX=$(expr $CURRENT - 1)
+        local _CLAP_IFS=$'\n'
+
+        local completions=("${(@f)$( \
+            _CLAP_IFS="$_CLAP_IFS" \
+            _CLAP_COMPLETE_INDEX="$_CLAP_COMPLETE_INDEX" \
+            COMPLETE="zsh" \
+            ywpm -- "${words[@]}" 2>/dev/null \
+        )}")
+
+        local compl has_escaped_tilde=0
+        for compl in "${completions[@]}"; do
+            if [[ $compl == \\~* ]]; then
+                has_escaped_tilde=1
+                break
+            fi
+        done
+        
+        if [[ $cur == '~'* ]] && (( has_escaped_tilde )); then
+            _files
+            return 0
+        fi
+    fi
+
+    _clap_dynamic_completer_ywpm_orig "$@"
+}

@@ -1,82 +1,82 @@
 use clap::Parser;
-use nix::errno::Errno;
-use nix::poll::{self, PollFd, PollFlags};
-use nix::sys::signal::{SigSet, Signal};
-use nix::sys::signalfd::{SfdFlags, SignalFd};
+use nix::{
+    errno::Errno,
+    poll::{self, PollFd, PollFlags, PollTimeout},
+    sys::{
+        signal::{SigSet, Signal},
+        signalfd::{SfdFlags, SignalFd},
+    },
+};
+use scopeguard::{defer, guard};
 use sd_notify::NotifyState;
-use std::env;
-use std::error::Error;
-use std::io::{self, BufReader, BufWriter};
-use std::os::fd::AsFd;
-use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::{Path, PathBuf};
-use std::process::exit;
 
-use ywpm::cli::Cli;
-use ywpm::config::Config;
-use ywpm::core::{ActionPerformError, Warning};
-use ywpm::daemon::{backend, service};
-use ywpm::daemon::service::{state_io, wallpaper};
-use ywpm::state::State;
-use ywpm::util::{self, ReadWriteError};
+use std::{
+    error::Error,
+    io::{self, BufReader, BufWriter, ErrorKind},
+    os::{fd::AsFd, unix::net::{UnixListener, UnixStream}},
+    path::Path,
+};
+
+use ywpm::{
+    cli::ClientCli,
+    core::{ActionPerformError, Warning},
+    daemon::{DaemonCli, UpdateInterval, backend, config::Config, service::{self, state_io, wallpaper}, state::State},
+    util::{self, ReadWriteError},
+};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let paths = util::get_config_paths();
-	let (config, path) = Config::read_first_existing(&paths)?;
+    let (config, path) = Config::read_first_existing(&paths)?;
 
     println!("Config path: {}", path.display());
-	println!("State path: {}", config.state_path().display());
+    println!("State path: {}", config.state_path().display());
 
-    let mut state = state_io::read_or_create_empty(config)?;
+    let state = state_io::read_or_create_empty(config)?;
 
-    let socket_path = if env::args().count() > 1 {
-        perform_initial_action_or_exit(&mut state)
-    } else {
-        None
-    };
-
-    let socket_path = socket_path.unwrap_or_else(util::get_socket_path);
-
-    main_loop(state, socket_path)
-}
-
-
-fn perform_initial_action_or_exit(state: &mut State) -> Option<PathBuf> {
-
-    match perform_initial_action(state) {
-        Ok(socket_path) => socket_path,
-
-        Err(err) => {
-            eprintln!("{}", err.to_string());
-            exit(1);
+    let mut state = guard(state, |mut state| {
+        if let Err(err) = state_io::write(state.normalize()) {
+            eprintln!("Error while writing config: {}", err.to_string());
         }
-    }
+    });
+
+    let cli = DaemonCli::parse();
+    restore_or_set_random(&cli, &mut state)?;
+
+    let socket_path = cli.socket_path.unwrap_or_else(util::get_socket_path);
+    let result = main_loop(&mut state, &socket_path);
+    
+    result
 }
 
-fn perform_initial_action(state: &mut State) -> Result<Option<PathBuf>, Box<dyn Error>> {
-    let mut cli = Cli::parse();
-    cli.canonicalize_paths(env::current_dir()?)?;
-
+fn restore_or_set_random(cli: &DaemonCli, state: &mut State) -> Result<(), ActionPerformError> {
     let mut warning = Warning::new();
-    service::perform_action_and_update_config(cli.subcommand, state, cli.is_verbose, util::get_terminal_width(), &mut warning)?;
+
+    if cli.is_boot && state.config.update_interval() == UpdateInterval::EveryBoot
+        || state.get_timeout() == PollTimeout::ZERO
+    {
+        if !state.nodes.is_empty() {
+            wallpaper::set_random(state, &mut warning)?;
+        }
+        
+    } else {
+        wallpaper::restore(state, &mut warning)?;
+    }
 
     eprint!("{warning}");
-    Ok(cli.socket_path)
+    Ok(())
 }
 
-
-fn main_loop(mut state: State, socket_path: impl AsRef<Path>) -> Result<(), Box<dyn Error>> {
-    let socket_path = socket_path.as_ref();
-
-    println!(
-        "Connecting to socket: '{}'...",
-        socket_path.to_string_lossy()
-    );
+fn main_loop(state: &mut State, socket_path: &Path) -> Result<(), Box<dyn Error>> {
+    println!("Connecting to socket: '{}'...", socket_path.display());
 
     let listener = UnixListener::bind(socket_path)?;
+    defer! { let _ = std::fs::remove_file(socket_path); };
+
     listener.set_nonblocking(true)?;
 
     let signal_fd = get_signal_fd()?;
+    
+    defer! { backend::stop(); };
 
     println!("Daemon started. Waiting for events...");
     let _ = sd_notify::notify(&[NotifyState::Ready]);
@@ -92,7 +92,7 @@ fn main_loop(mut state: State, socket_path: impl AsRef<Path>) -> Result<(), Box<
                 println!("\nTimeout reached! Updating wallpaper...");
 
                 let mut warning = Warning::new();
-                wallpaper::set_random(&mut state, &mut warning)?;
+                wallpaper::set_random(state, &mut warning)?;
                 eprint!("{warning}");
             }
 
@@ -101,11 +101,10 @@ fn main_loop(mut state: State, socket_path: impl AsRef<Path>) -> Result<(), Box<
                 let signal_poll_fd = &poll_fds[1];
 
                 if listener_poll_fd.revents().is_some_and(|revents| revents.contains(PollFlags::POLLIN)) {
-                    accept_client(&listener, &mut state);
+                    accept_client(&listener, state);
                 }
 
                 if signal_poll_fd.revents().is_some_and(|revents| revents.contains(PollFlags::POLLIN)) {
-                    shutdown(socket_path, &mut state);
                     break;
                 }
             }
@@ -117,7 +116,7 @@ fn main_loop(mut state: State, socket_path: impl AsRef<Path>) -> Result<(), Box<
 
             Err(errno) => {
                 eprintln!("\nPoll error: {errno}");
-                return Err(Box::new(io::Error::new(io::ErrorKind::Other, errno)));
+                return Err(Box::new(io::Error::new(ErrorKind::Other, errno)));
             }
         }
     }
@@ -137,14 +136,12 @@ fn get_signal_fd() -> Result<SignalFd, Errno> {
 
 fn accept_client(listener: &UnixListener, state: &mut State) {
     match listener.accept() {
-        Ok((stream, _)) => {
-            match handle_client(stream, state) {
-                Ok(()) => {}
-                Err(rw_err) => eprintln!("Client handle error: {rw_err}"),
-            }
-        }
+        Ok((stream, _)) => match handle_client(stream, state) {
+            Ok(()) => {}
+            Err(rw_err) => eprintln!("Client handle error: {rw_err}"),
+        },
 
-        Err(io_err) if io_err.kind() == io::ErrorKind::WouldBlock => {}
+        Err(io_err) if io_err.kind() == ErrorKind::WouldBlock => {}
         Err(io_err) => eprintln!("Accept I/O error: {io_err}"),
     }
 }
@@ -162,7 +159,7 @@ fn handle_client(mut stream: UnixStream, state: &mut State) -> Result<(), ReadWr
 
     let mut writer = BufWriter::new(&mut stream);
 
-    match Cli::try_parse_from(&args) {
+    match ClientCli::try_parse_from(&args) {
         Ok(mut cli) => {
             if cli.subcommand.changes_state() {
                 println!("Command: {}", args.join(" "))
@@ -170,7 +167,8 @@ fn handle_client(mut stream: UnixStream, state: &mut State) -> Result<(), ReadWr
 
             let mut warning = Warning::new();
 
-            let result = cli.canonicalize_paths(&cwd)
+            let result = cli
+                .canonicalize_paths(&cwd)
                 .map_err(|err| ActionPerformError::new(err.message()))
                 .and_then(|()| service::perform_action_and_update_config(cli.subcommand, state, cli.is_verbose, term_width, &mut warning));
 
@@ -180,24 +178,12 @@ fn handle_client(mut stream: UnixStream, state: &mut State) -> Result<(), ReadWr
                 Ok(success) => util::write_ok(&mut writer, success)?,
                 Err(error) => util::write_error(&mut writer, error.message())?,
             }
-        },
+        }
 
         Err(error) => {
             util::write_error(&mut writer, &error.render().to_string())?;
-        },
+        }
     }
 
     Ok(())
-}
-
-fn shutdown(socket_path: &Path, state: &mut State) {
-    println!("\nReceived shutdown signal! Exiting gracefully...");
-
-    let _ = std::fs::remove_file(socket_path);
-
-    if let Err(err) = state_io::write(state.normalize()) {
-        eprintln!("Error while writing config: {}", err.to_string());
-    }
-
-    backend::stop();
 }

@@ -1,7 +1,7 @@
 use std::io::Write;
 
 use crate::core::ActionSuccess;
-use crate::util::{ReadWriteError, ReadWriteResult};
+use super::{ReadWriteError, ReadWriteResult};
 
 pub fn write_string_vec(writer: &mut impl Write, vec: &Vec<String>) -> ReadWriteResult<()> {
     write_all(writer, &(vec.len() as u64).to_be_bytes())?;
@@ -43,8 +43,6 @@ pub fn write_bool(writer: &mut impl Write, value: bool) -> ReadWriteResult<()> {
 }
 
 fn write_all(writer: &mut impl Write, buf: &[u8]) -> ReadWriteResult<()> {
-    writer.write_all(buf)
-        .map_err(ReadWriteError::Io)?;
-    
+    writer.write_all(buf).map_err(ReadWriteError::Io)?;
     Ok(())
 }

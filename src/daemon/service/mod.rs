@@ -4,12 +4,12 @@ pub mod wallpaper;
 mod action_performer;
 mod group;
 mod media;
-mod media_fit;
+
+#[cfg(test)]
+pub(crate) mod node;
+#[cfg(not(test))]
 mod node;
-mod resolution;
 
 pub use action_performer::perform_action_and_update_config;
 
-pub(crate) use media::{MediaType, get_media_type, get_resolution};
-pub(crate) use media_fit::get_display_resolution;
-pub(crate) use resolution::Resolution;
+pub(crate) use media::get_display_resolution;

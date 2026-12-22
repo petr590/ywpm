@@ -1,29 +1,27 @@
-use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::{
+    collections::{HashMap, HashSet},
+    path::{Path, PathBuf},
+};
 
-use crate::state::dtos::WallpaperGroupDto;
-use crate::state::{SharedWallpaperNode, TimePeriod};
+use itertools::Itertools;
 
-#[derive(Debug, Clone)]
+use crate::daemon::TimePeriod;
+use super::{SharedWallpaperNode, WallpaperGroupDto};
+
+#[derive(Clone)]
 pub struct WallpaperGroup {
-    nodes: HashSet<SharedWallpaperNode>,
+    pub nodes: HashSet<SharedWallpaperNode>,
     pub period: Option<TimePeriod>,
 }
 
 impl WallpaperGroup {
     pub fn new() -> Self {
-        Self {
-            nodes: HashSet::new(),
-            period: None,
-        }
+        Self { nodes: HashSet::new(), period: None }
     }
 
-    pub fn from_dto(dto: WallpaperGroupDto, wallpapers: &HashMap<PathBuf, SharedWallpaperNode>) -> Self {
+    pub(crate) fn from_dto(dto: WallpaperGroupDto, wallpapers: &HashMap<PathBuf, SharedWallpaperNode>) -> Self {
         Self {
-            nodes: dto.nodes.iter()
-                .map(|path| wallpapers.get(path).cloned())
-                .flatten()
-                .collect(),
+            nodes: dto.nodes.iter().map(|path| wallpapers.get(path).cloned()).flatten().collect(),
 
             period: dto.period,
         }
@@ -43,11 +41,11 @@ impl WallpaperGroup {
         }
     }
 
-    pub fn as_dto(&self) -> WallpaperGroupDto {
+    pub(crate) fn as_dto(&self) -> WallpaperGroupDto {
         WallpaperGroupDto {
             nodes: self.nodes.iter()
                 .map(|node| node.borrow().path().to_path_buf())
-                .collect(),
+                .collect_vec(),
 
             period: self.period.clone(),
         }

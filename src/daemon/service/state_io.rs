@@ -1,11 +1,9 @@
-use std::error::Error;
-use std::fs;
+use std::{error::Error, fs};
 
-use crate::config::Config;
-use crate::state::State;
+use crate::daemon::{config::Config, state::State};
 
 pub fn read_or_create_empty(config: Config) -> Result<State, Box<dyn Error>> {
-	let path = config.state_path();
+    let path = config.state_path();
 
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;

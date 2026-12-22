@@ -1,34 +1,47 @@
-use std::path::Path;
-use std::{env, io};
-use std::error::Error;
-use std::io::{BufRead, BufReader, BufWriter, ErrorKind, IsTerminal};
-use std::os::unix::net::UnixStream;
-use std::process::exit;
+use std::{
+    env,
+    error::Error,
+    io::{self, BufRead, BufReader, BufWriter, ErrorKind, IsTerminal},
+    os::unix::net::UnixStream,
+    path::Path,
+    process::exit,
+};
 
 use clap::{CommandFactory, Parser};
 use clap_complete::CompleteEnv;
-use ywpm::cli::{ActionSubcommand, Cli};
-use ywpm::{format_localized, localized};
-use ywpm::util::{self, ReadWriteResult};
+
+use ywpm::{
+    cli::{ClientCli, ClientSubcommand}, localized, util::{self, ReadWriteError, ReadWriteResult},
+};
 
 fn main() -> Result<(), Box<dyn Error>> {
+    CompleteEnv::with_factory(ClientCli::command).complete();
 
-    CompleteEnv::with_factory(Cli::command).complete();
+    let cli = ClientCli::parse();
 
-    let cli = Cli::parse();
-
-    let socket_path = cli.socket_path
-            .unwrap_or_else(util::get_socket_path);
+    let socket_path = cli.socket_path.unwrap_or_else(util::get_socket_path);
 
     let mut stream = connect_to_socket(socket_path)?;
 
-    let confirmed = cli.skip_confirmation ||
-            !io::stdin().is_terminal() ||
-            confirm_removing_and_clearing(&cli.subcommand);
+    let confirmed = cli.skip_confirmation || !io::stdin().is_terminal() || confirm_removing_and_clearing(&cli.subcommand);
 
     if confirmed {
         write_args(&mut stream)?;
-        read_response(&mut stream)?;
+        let result = read_response(&mut stream);
+
+        if let Err(ReadWriteError::Io(ref io_error)) = result
+            && io_error.kind() == ErrorKind::UnexpectedEof
+        {
+            eprintln!("{}", localized!(
+                "Unexpected end of data. Probably a server error. See: systemctl --user status ywpmd.service",
+                "Неожиданный конец данных. Вероятно, ошибка на сервере. Посмотрите: systemctl --user status ywpmd.service"
+            ));
+            exit(1);
+
+        } else {
+            result?;
+        }
+
     } else {
         util::write_bool(&mut stream, false)?;
     }
@@ -36,13 +49,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn connect_to_socket(socket_path: impl AsRef<Path>) -> Result<UnixStream, io::Error> {
+fn connect_to_socket(socket_path: impl AsRef<Path>) -> io::Result<UnixStream> {
     let result = UnixStream::connect(socket_path);
 
-    if let Err(ref io_err) = result &&
-        io_err.kind() == ErrorKind::NotFound
+    if let Err(ref io_err) = result
+        && io_err.kind() == ErrorKind::NotFound
     {
-        eprintln!("{}", format_localized!(
+        eprintln!("{}", localized!(
             "ywpmd is not running. Try: systemctl --user start ywpmd.service",
             "ywpmd не запущен. Попробуйте: systemctl --user start ywpmd.service"
         ));
@@ -53,26 +66,26 @@ fn connect_to_socket(socket_path: impl AsRef<Path>) -> Result<UnixStream, io::Er
     result
 }
 
-fn confirm_removing_and_clearing(subcommand: &ActionSubcommand) -> bool {
-
+#[rustfmt::skip]
+fn confirm_removing_and_clearing(subcommand: &ClientSubcommand) -> bool {
     match subcommand {
-        ActionSubcommand::RemoveNodes     { .. } |
-        ActionSubcommand::RemoveFromGroup { .. } => confirm(
+        ClientSubcommand::RemoveNodes { .. } |
+        ClientSubcommand::RemoveFromGroup { .. } => confirm(
             "Do you really want to remove wallpapers from database?",
             "Вы действительно хотите удалить обои из базы данных?"
         ),
 
-        ActionSubcommand::RemoveGroup { .. } => confirm(
+        ClientSubcommand::RemoveGroup { .. } => confirm(
             "Do you really want to remove group from database?",
             "Вы действительно хотите удалить группу из базы данных?"
         ),
 
-        ActionSubcommand::ClearNodes { .. } => confirm(
+        ClientSubcommand::ClearNodes { .. } => confirm(
             "Do you really want to remove all data from database?",
             "Вы действительно хотите удалить все данные из базы данных?"
         ),
 
-        ActionSubcommand::ClearGroup { .. } => confirm(
+        ClientSubcommand::ClearGroup { .. } => confirm(
             "Do you really want to remove all group's data?",
             "Вы действительно хотите удалить все данные группы?"
         ),
@@ -87,7 +100,6 @@ fn confirm(en_msg: &str, ru_msg: &str) -> bool {
     eprint!("{message} [Y/n]: ");
 
     for result in io::stdin().lock().lines() {
-
         if let Ok(line) = result {
             match line.trim().to_lowercase().as_str() {
                 "y" | "yes" | "" => {

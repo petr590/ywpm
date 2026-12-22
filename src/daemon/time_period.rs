@@ -1,4 +1,4 @@
-use std::fmt;
+use std::fmt::{self, Display, Formatter};
 
 use chrono::{Local, Locale, NaiveDateTime};
 use serde::{Deserialize, Serialize};
@@ -11,27 +11,23 @@ pub struct TimePeriod {
     pub until: NaiveDateTime,
 }
 
-impl fmt::Display for TimePeriod {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let format = localized!(
-            "%B %-d, %Y, %H:%M",
-            "%-d %B %Y, %H:%M"
-        );
+impl Display for TimePeriod {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let format = localized!("%B %-d, %Y, %H:%M", "%-d %B %Y, %H:%M");
 
-        let locale = localized!(
-            Locale::default(),
-            Locale::ru_RU
-        );
+        let locale = localized!(Locale::default(), Locale::ru_RU);
 
         if self.since.date() == self.until.date() {
             write!(
-                f, "{} - {}",
+                f,
+                "{} - {}",
                 self.since.and_utc().format_localized(format, locale),
                 self.until.and_utc().format_localized("%H:%M", locale)
             )
         } else {
             write!(
-                f, "{} - {}",
+                f,
+                "{} - {}",
                 self.since.and_utc().format_localized(format, locale),
                 self.until.and_utc().format_localized(format, locale)
             )
@@ -40,6 +36,8 @@ impl fmt::Display for TimePeriod {
 }
 
 impl TimePeriod {
+    pub const NONE_STR: &str = "none";
+
     pub fn new(since: NaiveDateTime, until: NaiveDateTime) -> Self {
         Self { since, until }
     }
@@ -53,21 +51,19 @@ impl TimePeriod {
     }
 
     pub fn is_some_and_datetime_in_bounds(period: &Option<TimePeriod>, date_time: &NaiveDateTime) -> bool {
-        period.as_ref()
-            .is_some_and(|period| period.is_datetime_in_bounds(date_time))
+        period.as_ref().is_some_and(|period| period.is_datetime_in_bounds(date_time))
     }
 
     pub fn is_none_or_now(period: &Option<TimePeriod>) -> bool {
         let now = Local::now().naive_local();
 
-        period.as_ref()
-            .is_none_or(|period| period.is_datetime_in_bounds(&now))
+        period.as_ref().is_none_or(|period| period.is_datetime_in_bounds(&now))
     }
 
     pub(crate) fn opt_to_string(period: &Option<TimePeriod>) -> String {
         match period {
             Some(period) => period.to_string(),
-            None => String::from("none"),
+            None => String::from(Self::NONE_STR),
         }
     }
 }

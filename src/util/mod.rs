@@ -1,14 +1,16 @@
+pub(crate) mod serde_str_adapter;
+
 mod fs_util;
 mod macros;
 mod read_write_error;
 mod reader;
-mod writer;
 mod util;
+mod writer;
 
 pub use fs_util::*;
-pub use read_write_error::ReadWriteError;
+pub use read_write_error::*;
 pub use reader::*;
-pub use writer::*;
 pub use util::*;
+pub use writer::*;
 
 pub type ReadWriteResult<T> = Result<T, ReadWriteError>;

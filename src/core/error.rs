@@ -1,24 +1,15 @@
 use std::error::Error;
-use std::fmt;
+use thiserror::Error;
 
-#[derive(Debug)]
+#[derive(Debug, Error)]
+#[error("{message}")]
 pub struct ActionPerformError {
     message: String,
 }
 
-impl Error for ActionPerformError {}
-
-impl fmt::Display for ActionPerformError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.message)
-    }
-}
-
 impl ActionPerformError {
     pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-        }
+        Self { message: message.into() }
     }
 
     pub fn from_boxed(error: Box<dyn Error>) -> Self {
@@ -28,7 +19,7 @@ impl ActionPerformError {
         }
     }
 
-    pub fn message(&self) -> &String {
+    pub fn message(&self) -> &str {
         &self.message
     }
 }

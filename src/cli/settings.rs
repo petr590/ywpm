@@ -1,16 +1,13 @@
-use std::cell::RefMut;
-use std::num::NonZeroU16;
-use std::str::FromStr;
+use std::{cell::RefMut, num::NonZeroU16, str::FromStr};
 
 use clap::Args;
 use clap_complete::ArgValueCompleter;
 use indoc::indoc;
 
-use crate::state::{DisplayMode, DisplayModeCompleter, WallpaperNode};
-use crate::localized;
+use crate::{daemon::{display_mode::{DisplayMode, DisplayModeCompleter}, state::WallpaperNode}, localized};
 
 /// Настройки для WallpaperNode. Каждое значение опционально, так как юзер может задать или не задать определённую настройку.
-#[derive(Debug, PartialEq, Clone, Args)]
+#[derive(Debug, Eq, PartialEq, Args)]
 pub struct Settings {
     #[arg(
         short, long,
@@ -35,7 +32,7 @@ pub struct Settings {
             "}
         )
     )]
-    pub mode: Option<DisplayMode>,
+    pub(crate) mode: Option<DisplayMode>,
 
     #[arg(
         short, long,
@@ -44,28 +41,27 @@ pub struct Settings {
             "Уровень рекурсивного поиска файлов в папке. Диапазон: 1..65535. По умолчанию: 1"
         )
     )]
-    pub recursive_level: Option<NonZeroU16>,
+    pub(crate) recursive_level: Option<NonZeroU16>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { mode: None, recursive_level: None }
+    }
 }
 
 impl Settings {
     pub(crate) const ALL_OPTIONS: &str = "--mode, --recursive-level";
 
-    pub const fn new() -> Self {
-        Self {
-            mode: None,
-            recursive_level: None,
-        }
-    }
-
-    pub fn is_some(&self) -> bool {
+    pub(crate) fn is_some(&self) -> bool {
         self.mode.is_some() || self.recursive_level.is_some()
     }
 
-    pub fn is_none(&self) -> bool {
+    pub(crate) fn is_none(&self) -> bool {
         !self.is_some()
     }
 
-    pub fn update_node(&self, node: &mut RefMut<WallpaperNode>) {
+    pub(crate) fn update_node(&self, node: &mut RefMut<WallpaperNode>) {
         if let Some(mode) = &self.mode {
             node.mode = mode.clone();
         }

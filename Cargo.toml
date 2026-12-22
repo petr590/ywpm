@@ -1,6 +1,6 @@
 [package]
 name = "ywpm"
-version = "1.3.0"
+version = "1.3.1"
 description = "YoRHa Wallpaper Manager. A simple console tool for easy management of your wallpapers."
 authors = ["Petr <petrwinch-code@mail.ru>"]
 repository = "https://github.com/petr590/ywpm"
@@ -30,8 +30,8 @@ assets = [
     ["assets/completions/ywpm.fish", "usr/share/fish/vendor-completions.d/ywpm.fish", "644"],
     ["assets/completions/ywpm.elv",  "usr/share/elvish/lib/ywpm.elv",                 "644"],
 
-	["assets/config/config.yaml", "etc/ywpm/config.yaml",    "644"],
-	["assets/scripts/*",          "usr/share/ywpm/scripts/", "755"],
+    ["assets/config/config.yaml", "etc/ywpm/config.yaml",    "644"],
+    ["assets/scripts/*",          "usr/share/ywpm/scripts/", "755"],
 ]
 
 [package.metadata.deb.variants.ru]
@@ -59,32 +59,33 @@ assets = [
     { source = "assets/completions/ywpm.fish", dest = "/usr/share/fish/vendor-completions.d/ywpm.fish", mode = "0644" },
     { source = "assets/completions/ywpm.elv",  dest = "/usr/share/elvish/lib/ywpm.elv",                 mode = "0644" },
 
-	{ source = "assets/config/config.yaml", dest = "/etc/ywpm/config.yaml",    mode = "644", config = "noreplace" },
-	{ source = "assets/scripts/*",          dest = "/usr/share/ywpm/scripts/", mode = "755" },
+    { source = "assets/config/config.yaml", dest = "/etc/ywpm/config.yaml",    mode = "644", config = "noreplace" },
+    { source = "assets/scripts/*",          dest = "/usr/share/ywpm/scripts/", mode = "755" },
 ]
 
 
 [dependencies]
 chrono          = { version = "0.4", features = ["unstable-locales"] }
 clap            = { version = "4.6", features = ["derive"] }
-clap_complete   = { version = "4.6", features = ["unstable-dynamic"] }
+clap_complete   = { version = "4.6.12", features = ["unstable-dynamic"] }
 comfy-table     = "8.0"
 const-str       = "1.1"
 crossterm       = "0.29"
 display-info    = "0.5"
 ffprobe         = "0.4"
 imagesize       = "0.15"
-indexmap        = "2.14"
 indoc           = "2.0"
 itertools       = "0.15"
 nix             = { version = "0.31", features = ["poll", "signal"] }
 path-absolutize = "4.0"
 phf             = { version = "0.14", features = ["macros"] }
+scopeguard      = "1.2.0"
 sd-notify       = "0.5"
 serde           = { version = "1.0", features = ["rc"] }
 serde_with      = { version = "3.23", features = ["chrono"] }
 shlex           = "2.0"
 strum           = { version = "0.28", features = ["derive"] }
+thiserror       = "2.0"
 walkdir         = "2.5"
 yaml_serde      = { version = "0.10", default-features = false }
 

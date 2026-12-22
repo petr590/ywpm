@@ -1,9 +1,11 @@
 use criterion::{Bencher, Criterion, criterion_group, criterion_main};
 use rand::RngExt;
-use std::error::Error;
-use std::io::{BufReader, BufWriter, Read, Write};
-use std::os::unix::net::{UnixListener, UnixStream};
-use std::thread;
+use std::{
+    error::Error,
+    io::{BufReader, BufWriter, Read, Write},
+    os::unix::net::{UnixListener, UnixStream},
+    thread,
+};
 
 use ywpm::util;
 
@@ -115,44 +117,17 @@ fn bench_socket_read_write(criterion: &mut Criterion) {
 
     group.sample_size(50);
 
-    group.bench_function(
-        "Format V1 (Raw UnixStream, small vec)",
-        bench_wrapper!(client_v1, server_v1, &small_vec),
-    );
-    group.bench_function(
-        "Format V1 (Raw UnixStream, medium vec)",
-        bench_wrapper!(client_v1, server_v1, &medium_vec),
-    );
-    group.bench_function(
-        "Format V1 (Raw UnixStream, huge vec)",
-        bench_wrapper!(client_v1, server_v1, &huge_vec),
-    );
+    group.bench_function("Format V1 (Raw UnixStream, small vec)", bench_wrapper!(client_v1, server_v1, &small_vec));
+    group.bench_function("Format V1 (Raw UnixStream, medium vec)", bench_wrapper!(client_v1, server_v1, &medium_vec));
+    group.bench_function("Format V1 (Raw UnixStream, huge vec)", bench_wrapper!(client_v1, server_v1, &huge_vec));
 
-    group.bench_function(
-        "Format V2 (Buf, small vec)",
-        bench_wrapper!(client_v2, server_v2, &small_vec),
-    );
-    group.bench_function(
-        "Format V2 (Buf, medium vec)",
-        bench_wrapper!(client_v2, server_v2, &medium_vec),
-    );
-    group.bench_function(
-        "Format V2 (Buf, huge vec)",
-        bench_wrapper!(client_v2, server_v2, &huge_vec),
-    );
+    group.bench_function("Format V2 (Buf, small vec)", bench_wrapper!(client_v2, server_v2, &small_vec));
+    group.bench_function("Format V2 (Buf, medium vec)", bench_wrapper!(client_v2, server_v2, &medium_vec));
+    group.bench_function("Format V2 (Buf, huge vec)", bench_wrapper!(client_v2, server_v2, &huge_vec));
 
-    group.bench_function(
-        "Format V3 (Buf, small vec)",
-        bench_wrapper!(client_v3, server_v3, &small_vec),
-    );
-    group.bench_function(
-        "Format V3 (Buf, medium vec)",
-        bench_wrapper!(client_v3, server_v3, &medium_vec),
-    );
-    group.bench_function(
-        "Format V3 (Buf, huge vec)",
-        bench_wrapper!(client_v3, server_v3, &huge_vec),
-    );
+    group.bench_function("Format V3 (Buf, small vec)", bench_wrapper!(client_v3, server_v3, &small_vec));
+    group.bench_function("Format V3 (Buf, medium vec)", bench_wrapper!(client_v3, server_v3, &medium_vec));
+    group.bench_function("Format V3 (Buf, huge vec)", bench_wrapper!(client_v3, server_v3, &huge_vec));
 
     group.finish();
 
